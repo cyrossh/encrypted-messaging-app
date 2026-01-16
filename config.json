@@ -1,0 +1,5 @@
+{
+    "database_dsn": "root:REPLACEWITHPASSWORD@tcp(127.0.0.1:3306)/chat_db?parseTime=true",
+    "domain": "PUTYOURDOMAININ",
+    "port": "80"
+}

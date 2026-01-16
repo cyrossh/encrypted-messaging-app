@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Profile - Secure Chat</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; color: #fff; }
+        .card { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding: 2.5rem; border-radius: 16px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37); width: 100%; max-width: 400px; border: 1px solid rgba(255, 255, 255, 0.1); }
+        h2 { text-align: center; color: #fff; margin-top: 0; margin-bottom: 1.5rem; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        .form-group { margin-bottom: 1.5rem; }
+        label { display: block; margin-bottom: 0.5rem; color: #ccc; font-size: 0.9rem; }
+        input, select { width: 100%; padding: 0.75rem; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; box-sizing: border-box; font-size: 1rem; color: white; transition: all 0.3s ease; }
+        input:focus, select:focus { border-color: #00a884; outline: none; background: rgba(0, 0, 0, 0.4); box-shadow: 0 0 10px rgba(0, 168, 132, 0.2); }
+        select option { background: #1e1e1e; color: white; }
+        button { width: 100%; padding: 0.75rem; background: linear-gradient(90deg, #00a884, #008f6f); color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; box-shadow: 0 4px 15px rgba(0, 168, 132, 0.3); }
+        button:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0, 168, 132, 0.4); }
+        .back-link { display: block; text-align: center; margin-top: 1.5rem; color: #aaa; text-decoration: none; }
+        .back-link:hover { color: #fff; text-decoration: underline; }
+        .info-row { margin-bottom: 1rem; font-size: 0.9rem; color: #888; }
+        .info-val { color: #fff; font-family: monospace; word-break: break-all; }
+        .pfp-preview { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; margin: 0 auto 1rem; display: block; background: #333; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Edit Profile</h2>
+        <form method="POST" enctype="multipart/form-data">
+            {{if .PFP}}
+            <img src="{{.PFP}}" class="pfp-preview">
+            {{end}}
+            
+            <div class="form-group">
+                <label>Profile Picture</label>
+                <input type="file" name="profile_picture" accept="image/*">
+            </div>
+
+            <div class="form-group">
+                <label>Username</label>
+                <input name="username" value="{{.Username}}" required>
+            </div>
+            
+            <div class="info-row">
+                Contact ID: <span class="info-val">{{.ContactID}}</span>
+                <small style="display:block; color:#666; margin-top:5px;">(Updates automatically when username changes)</small>
+            </div>
+            
+            <div class="form-group">
+                <label>Display Name</label>
+                <input name="display_name" value="{{.DisplayName}}" placeholder="Name shown in chat">
+            </div>
+
+            <div class="form-group">
+                <label>Theme</label>
+                <select name="theme">
+                    <option value="midnight" {{if eq .Theme "midnight"}}selected{{end}}>Midnight (Default)</option>
+                    <option value="dark" {{if eq .Theme "dark"}}selected{{end}}>Dark</option>
+                    <option value="light" {{if eq .Theme "light"}}selected{{end}}>Light</option>
+                </select>
+            </div>
+
+            <button>Save Changes</button>
+        </form>
+        <a href="/" class="back-link">← Back to Chat</a>
+    </div>
+</body>
+</html>

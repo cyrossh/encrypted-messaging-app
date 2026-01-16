@@ -1,0 +1,838 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Chat</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-dark: #0f172a;
+            --bg-sidebar: rgba(30, 41, 59, 0.7);
+            --bg-chat: rgba(15, 23, 42, 0.5);
+            --border: rgba(148, 163, 184, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --msg-me: #4f46e5;
+            --msg-them: #1e293b;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --glass: blur(12px);
+        }
+
+        /* Theme Overrides based on Go template */
+            {{if eq .Me.Theme "light"}}
+        :root {
+            --bg-dark: #f8fafc;
+            --bg-sidebar: rgba(255, 255, 255, 0.8);
+            --bg-chat: rgba(241, 245, 249, 0.5);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --msg-me: #4f46e5;
+                --msg-them: #ffffff;
+            --border: rgba(148, 163, 184, 0.2);
+        }
+            {{else if eq .Me.Theme "dark"}}
+        :root {
+            --bg-dark: #1e293b;
+            --bg-sidebar: rgba(15, 23, 42, 0.8);
+            --bg-chat: rgba(30, 41, 59, 0.5);
+        }
+            {{else}}
+        :root {
+            --bg-dark: #020617;
+            --bg-sidebar: rgba(15, 23, 42, 0.6);
+            --bg-chat: rgba(2, 6, 23, 0.6);
+        }
+            {{end}}
+
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            height: 100vh;
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                              radial-gradient(at 100% 100%, rgba(168, 85, 247, 0.15) 0px, transparent 50%);
+            color: var(--text-main);
+            display: flex;
+            overflow: hidden;
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.4); }
+
+        /* Sidebar */
+        .sidebar {
+            width: 280px;
+            background: var(--bg-sidebar);
+            backdrop-filter: var(--glass);
+            -webkit-backdrop-filter: var(--glass);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            object-fit: cover;
+            background: var(--primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .user-info h3 {
+            margin: 0;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .user-id {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            font-family: monospace;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .section-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin: 20px 10px 10px;
+            font-weight: 600;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+            margin-bottom: 2px;
+        }
+
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+        }
+
+        .nav-item.active {
+            background: rgba(99, 102, 241, 0.1);
+            color: var(--primary);
+        }
+
+        .nav-avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            object-fit: cover;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 10px;
+            background: transparent;
+            border: 1px dashed var(--border);
+            color: var(--text-muted);
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .sidebar-footer {
+            padding: 15px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+        }
+
+        .footer-btn {
+            flex: 1;
+            padding: 8px;
+            text-align: center;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            text-decoration: none;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.03);
+            transition: all 0.2s;
+        }
+
+        .footer-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+        }
+
+        .footer-btn.logout:hover {
+            background: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-chat);
+            position: relative;
+        }
+
+        .chat-header {
+            height: 60px;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            background: rgba(15, 23, 42, 0.3);
+            backdrop-filter: blur(8px);
+        }
+
+        .chat-title {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .messages-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .message-group {
+            display: flex;
+            flex-direction: column;
+            max-width: 70%;
+        }
+
+        .message-group.me {
+            align-self: flex-end;
+            align-items: flex-end;
+        }
+
+        .message-group.them {
+            align-self: flex-start;
+            align-items: flex-start;
+        }
+
+        .message-bubble {
+            padding: 10px 16px;
+            border-radius: 12px;
+            position: relative;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            box-shadow: var(--shadow-sm);
+            word-wrap: break-word;
+        }
+
+        .me .message-bubble {
+            background: var(--msg-me);
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+
+        .them .message-bubble {
+            background: var(--msg-them);
+            color: var(--text-main);
+            border-bottom-left-radius: 2px;
+            border: 1px solid var(--border);
+        }
+
+        .sender-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        
+        .me .sender-info {
+            flex-direction: row-reverse;
+        }
+
+        .sender-avatar {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+        }
+
+        .message-status {
+            font-size: 0.65rem;
+            margin-top: 4px;
+            opacity: 0.7;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .me .message-status { justify-content: flex-end; color: rgba(255,255,255,0.8); }
+        .them .message-status { color: var(--text-muted); }
+
+        .verified-icon { color: #4ade80; }
+        .invalid-icon { color: #ef4444; }
+
+        /* Input Area */
+        .input-area {
+            padding: 20px;
+            background: rgba(15, 23, 42, 0.3);
+            border-top: 1px solid var(--border);
+        }
+
+        .input-container {
+            display: flex;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 8px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            transition: border-color 0.2s;
+        }
+
+        .input-container:focus-within {
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .chat-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            padding: 8px 12px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        .icon-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .icon-btn:hover {
+            color: var(--primary);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .send-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .send-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            border: 1px solid var(--border);
+            padding: 24px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: var(--shadow-md);
+            animation: modalPop 0.2s ease-out;
+        }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .modal h3 { margin-top: 0; margin-bottom: 16px; font-size: 1.2rem; }
+
+        .form-input {
+            width: 100%;
+            padding: 10px 12px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-main);
+            margin-bottom: 12px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus { border-color: var(--primary); }
+
+        .primary-btn {
+            width: 100%;
+            padding: 10px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .primary-btn:hover { background: var(--primary-hover); }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .mention {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 0 4px;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+        
+        .server-info-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+        }
+        .server-info-btn:hover { color: var(--primary); background: rgba(255,255,255,0.05); }
+
+        /* Add Friend Input in Sidebar */
+        .add-friend-form {
+            padding: 10px;
+            display: flex;
+            gap: 8px;
+        }
+        .add-friend-input {
+            flex: 1;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 6px 10px;
+            color: var(--text-main);
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .add-friend-input:focus { border-color: var(--primary); }
+        .add-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            width: 30px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="user-profile">
+                {{if .Me.PFP}}<img src="{{.Me.PFP}}" class="user-avatar">{{end}}
+                <div class="user-info">
+                    <h3>{{if .Me.DisplayName}}{{.Me.DisplayName}}{{else}}{{.Me.Username}}{{end}}</h3>
+                    <div class="user-id">{{.Me.ContactID}}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="add-friend-form">
+            <form method="POST" style="display:flex; width:100%; gap:8px;">
+                <input type="hidden" name="action" value="add_friend">
+                <input class="add-friend-input" name="contact_id" placeholder="Add Friend (Name#1234)" required autocomplete="off">
+                <button class="add-btn">+</button>
+            </form>
+        </div>
+
+        <div class="sidebar-content">
+            {{if .Requests}}
+            <div class="section-label">Requests</div>
+            {{range .Requests}}
+                <div class="nav-item" style="justify-content: space-between;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        {{if .PFP}}<img src="{{.PFP}}" class="nav-avatar">{{end}}
+                        <span>{{.DisplayName}}</span>
+                    </div>
+                    <form method="POST">
+                        <input type="hidden" name="action" value="accept_friend">
+                        <input type="hidden" name="friend_id" value="{{.ID}}">
+                        <button class="add-btn" style="width:auto; padding: 2px 8px; font-size: 0.7rem;">Accept</button>
+                    </form>
+                </div>
+            {{end}}
+            {{end}}
+
+            <div class="section-label">Direct Messages</div>
+            {{$currentChat := .ChatWith}}
+            {{range .Friends}}
+                <a href="/?chat_with={{.ID}}" class="nav-item {{if eq .ID $currentChat}}active{{end}}">
+                    {{if .PFP}}<img src="{{.PFP}}" class="nav-avatar">{{end}}
+                    <span>{{.DisplayName}}</span>
+                </a>
+            {{end}}
+
+            {{if .Groups}}
+            <div class="section-label">Groups</div>
+            {{$currentGroup := .GroupID}}
+            {{range .Groups}}
+                <a href="/?group_id={{.ID}}" class="nav-item {{if eq .ID $currentGroup}}active{{end}}">
+                    <span style="width:24px; text-align:center; color:var(--text-muted)">#</span>
+                    <span>{{.Name}}</span>
+                </a>
+            {{end}}
+            {{end}}
+
+            <div class="section-label">Servers</div>
+            {{$currentServer := .ServerID}}
+            {{$currentChannel := .ChannelID}}
+            {{range .Servers}}
+                <div style="margin-bottom: 4px;">
+                    <div class="nav-item {{if eq .ID $currentServer}}active{{end}}" style="justify-content: space-between;">
+                        <a href="/?server_id={{.ID}}" style="text-decoration:none; color:inherit; flex:1; font-weight:600;">{{.Name}}</a>
+                        {{if eq .ID $currentServer}}
+                        <button class="server-info-btn" data-id="{{.ID}}" data-name="{{.Name}}" data-code="{{.InviteCode}}" data-count="{{.MemberCount}}" data-owner="{{.OwnerID}}" onclick="showServerInfo(this)">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                        </button>
+                        {{end}}
+                    </div>
+                    {{if eq .ID $currentServer}}
+                        <div style="padding-left: 12px; border-left: 1px solid var(--border); margin-left: 12px;">
+                            {{range $.Channels}}
+                                <a href="/?server_id={{$currentServer}}&channel_id={{.ID}}" class="nav-item {{if eq .ID $currentChannel}}active{{end}}" style="padding: 6px 10px; font-size: 0.9rem;">
+                                    <span style="color:var(--text-muted)">#</span> {{.Name}}
+                                </a>
+                            {{end}}
+                            <form method="POST" style="margin-top:4px;">
+                                <input type="hidden" name="action" value="create_channel">
+                                <input type="hidden" name="server_id" value="{{.ID}}">
+                                <input class="add-friend-input" name="channel_name" placeholder="+ New Channel" style="width: 100%; padding: 4px 8px; font-size: 0.8rem; background:transparent;">
+                            </form>
+                        </div>
+                    {{end}}
+                </div>
+            {{end}}
+
+            <button class="action-btn" onclick="document.getElementById('groupModal').style.display='flex'">+ New Group</button>
+            <button class="action-btn" onclick="document.getElementById('serverModal').style.display='flex'">+ New Server</button>
+            <button class="action-btn" onclick="document.getElementById('joinServerModal').style.display='flex'">Join Server</button>
+        </div>
+
+        <div class="sidebar-footer">
+            <a href="/profile" class="footer-btn">Profile</a>
+            <a href="/login" class="footer-btn logout">Logout</a>
+        </div>
+    </div>
+
+    <div id="groupModal" class="modal" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal-content">
+            <h3>Create New Group</h3>
+            <form method="POST">
+                <input type="hidden" name="action" value="create_group">
+                <input class="form-input" name="group_name" placeholder="Group Name" required>
+                <div style="max-height: 150px; overflow-y: auto; margin-bottom: 15px; border: 1px solid var(--border); border-radius: 8px; padding: 8px;">
+                    {{range .Friends}}
+                    <div style="display: flex; align-items: center; gap: 10px; padding: 5px;">
+                        <input type="checkbox" name="members" value="{{.ID}}">
+                        {{if .PFP}}<img src="{{.PFP}}" class="nav-avatar">{{end}}
+                        <span>{{.DisplayName}}</span>
+                    </div>
+                    {{end}}
+                </div>
+                <button class="primary-btn">Create Group</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="serverModal" class="modal" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal-content">
+            <h3>Create New Server</h3>
+            <form method="POST">
+                <input type="hidden" name="action" value="create_server">
+                <input class="form-input" name="server_name" placeholder="Server Name" required>
+                <button class="primary-btn">Create Server</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="serverInfoModal" class="modal" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal-content">
+            <h3 id="serverInfoName">Server Name</h3>
+            <div style="margin-bottom: 15px;">
+                <label style="display:block; color:var(--text-muted); font-size:0.85rem; margin-bottom:5px;">Invite Code</label>
+                <div style="display:flex; gap:10px;">
+                    <input id="serverInfoCode" class="form-input" readonly style="margin:0;">
+                    <button onclick="copyInviteCode()" class="primary-btn" style="width:auto;">Copy</button>
+                </div>
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label style="display:block; color:var(--text-muted); font-size:0.85rem; margin-bottom:5px;">Members</label>
+                <div id="serverInfoCount" style="color:var(--text-main); font-family:monospace; font-size: 1.1rem;">0</div>
+            </div>
+            
+            <form method="POST" id="regenForm" style="display:none; margin-top: 15px; border-top: 1px solid var(--border); padding-top: 15px;">
+                <input type="hidden" name="action" value="regenerate_invite">
+                <input type="hidden" name="server_id" id="regenServerID">
+                <button class="primary-btn" style="background: #eab308;">Regenerate Invite Code</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="joinServerModal" class="modal" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal-content">
+            <h3>Join Server</h3>
+            <form method="POST">
+                <input type="hidden" name="action" value="join_server">
+                <input class="form-input" name="invite_code" placeholder="Invite Code" required>
+                <button class="primary-btn">Join Server</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="main">
+        {{if or .ChatWith .GroupID .ChannelID}}
+            <div class="chat-header">
+                <div class="chat-title">
+                    {{if .ChatWith}}
+                        {{range .Friends}}{{if eq .ID $.ChatWith}}{{.DisplayName}}{{end}}{{end}}
+                    {{else if .GroupID}}
+                        {{range .Groups}}{{if eq .ID $.GroupID}}# {{.Name}}{{end}}{{end}}
+                    {{else if .ChannelID}}
+                        {{range .Channels}}{{if eq .ID $.ChannelID}}# {{.Name}}{{end}}{{end}}
+                    {{end}}
+                </div>
+                {{if .ChatWith}}
+                <form method="POST">
+                    <input type="hidden" name="action" value="block_user">
+                    <input type="hidden" name="block_id" value="{{.ChatWith}}">
+                    <button class="icon-btn" style="color:#ef4444" title="Block User">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                    </button>
+                </form>
+                {{end}}
+            </div>
+            
+            <div class="messages-area" id="msgContainer">
+                {{range .Messages}}
+                    <div class="message-group {{if eq .SenderID $.Me.ID}}me{{else}}them{{end}}">
+                        <div class="sender-info">
+                            {{if ne .SenderID $.Me.ID}}
+                                <img src="{{.SenderPFP}}" class="sender-avatar">
+                                <span>{{.SenderName}}</span>
+                            {{end}}
+                        </div>
+                        <div class="message-bubble">
+                            {{if eq .Type "image"}}
+                                <img src="{{.Text}}" style="max-width: 100%; border-radius: 8px; display: block;">
+                            {{else}}
+                                {{.Text}}
+                            {{end}}
+                        </div>
+                        <div class="message-status">
+                            {{if .Valid}}
+                                <span class="verified-icon">✓</span>
+                            {{else}}
+                                <span class="invalid-icon">⚠</span>
+                            {{end}}
+                        </div>
+                    </div>
+                {{end}}
+            </div>
+            
+            <div id="typing-indicator" style="display:none; padding: 0 20px 10px; color: var(--primary); font-size: 0.8rem; font-style: italic;">Typing...</div>
+
+            <div class="input-area">
+                <form class="input-container" method="POST" enctype="multipart/form-data" id="chatForm">
+                    <input type="hidden" name="action" value="send_msg">
+                    <input type="hidden" name="receiver_id" value="{{.ChatWith}}">
+                    <input type="hidden" name="group_id" value="{{.GroupID}}">
+                    <input type="hidden" name="channel_id" value="{{.ChannelID}}">
+                    
+                    <label for="img-upload" class="icon-btn" title="Upload Image">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                    </label>
+                    <input type="file" id="img-upload" name="image" accept="image/*" style="display:none" onchange="this.form.submit()">
+                    
+                    <input name="message" class="chat-input" placeholder="Type a message..." autocomplete="off">
+                    
+                    <button class="send-btn">Send</button>
+                </form>
+            </div>
+
+            <script>
+                var container = document.getElementById("msgContainer");
+                if(container) container.scrollTop = container.scrollHeight;
+
+                const socket = new WebSocket((window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/ws");
+                const chatWithID = {{.ChatWith}} || {{.GroupID}} || {{.ChannelID}};
+                const typingIndicator = document.getElementById("typing-indicator");
+                let typingTimeout;
+
+                socket.onmessage = function(e) {
+                    const msg = JSON.parse(e.data);
+                    if (msg.type === "typing" && msg.sender_id === chatWithID) {
+                        typingIndicator.style.display = "block";
+                        clearTimeout(typingTimeout);
+                        typingTimeout = setTimeout(() => {
+                            typingIndicator.style.display = "none";
+                        }, 3000);
+                    } else if (msg.type === "message") {
+                        const msgDiv = document.createElement("div");
+                        const isMe = msg.sender === "Me";
+                        msgDiv.className = "message-group " + (isMe ? "me" : "them");
+
+                        const senderInfo = document.createElement("div");
+                        senderInfo.className = "sender-info";
+                        if (!isMe) {
+                            const pfp = document.createElement("img");
+                            pfp.src = msg.sender_pfp;
+                            pfp.className = "sender-avatar";
+                            senderInfo.appendChild(pfp);
+                            const name = document.createElement("span");
+                            name.textContent = msg.sender;
+                            senderInfo.appendChild(name);
+                        }
+                        msgDiv.appendChild(senderInfo);
+
+                        const bubble = document.createElement("div");
+                        bubble.className = "message-bubble";
+                        if (msg.msg_type === "image") {
+                            const img = document.createElement("img");
+                            img.src = msg.text;
+                            img.style.maxWidth = "100%";
+                            img.style.borderRadius = "8px";
+                            img.style.display = "block";
+                            bubble.appendChild(img);
+                        } else {
+                            bubble.textContent = msg.text;
+                        }
+                        msgDiv.appendChild(bubble);
+
+                        const status = document.createElement("div");
+                        status.className = "message-status";
+                        status.innerHTML = msg.valid ? '<span class="verified-icon">✓</span>' : '<span class="invalid-icon">⚠</span>';
+                        msgDiv.appendChild(status);
+
+                        container.appendChild(msgDiv);
+                        container.scrollTop = container.scrollHeight;
+                    }
+                };
+
+                const chatForm = document.getElementById("chatForm");
+                if(chatForm) {
+                    chatForm.addEventListener("submit", function(e) {
+                        e.preventDefault();
+                        fetch(window.location.href, { method: "POST", body: new FormData(chatForm) })
+                            .then(() => chatForm.reset())
+                            .catch(console.error);
+                    });
+
+                    const msgInput = document.querySelector('input[name="message"]');
+                    msgInput.addEventListener('input', function() {
+                        socket.send(JSON.stringify({
+                            type: "typing",
+                            receiver_id: chatWithID
+                        }));
+                    });
+                }
+            </script>
+        {{else}}
+            <div class="empty-state">
+                <div style="font-size: 3rem; margin-bottom: 20px; opacity: 0.5;">💬</div>
+                <h2 style="margin: 0 0 10px 0;">Welcome to Secure Chat</h2>
+                <p>Select a conversation to start messaging.</p>
+            </div>
+        {{end}}
+    </div>
+
+    <script>
+        function showServerInfo(btn) {
+            document.getElementById('serverInfoName').textContent = btn.dataset.name;
+            document.getElementById('serverInfoCode').value = btn.dataset.code;
+            document.getElementById('serverInfoCount').textContent = btn.dataset.count;
+            
+            const regenForm = document.getElementById('regenForm');
+            if (btn.dataset.owner === "{{.Me.ID}}") {
+                regenForm.style.display = 'block';
+                document.getElementById('regenServerID').value = btn.dataset.id;
+            } else {
+                regenForm.style.display = 'none';
+            }
+            
+            document.getElementById('serverInfoModal').style.display = 'flex';
+        }
+        
+        function copyInviteCode() {
+            const copyText = document.getElementById("serverInfoCode");
+            copyText.select();
+            copyText.setSelectionRange(0, 99999); 
+            navigator.clipboard.writeText(copyText.value);
+        }
+    </script>
+</body>
+</html>
